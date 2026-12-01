@@ -171,6 +171,8 @@ function publicState(room) {
         turn: room.phase === 'playing' ? r.turn : -1,
         defenderPoints: r.defenderTrickPoints,
         tricksPlayed: r.tricksPlayed,
+        trickComplete: !!r.trickComplete,
+        trickWinner: r.trickComplete ? r.lastTrickWinner : -1,
         tricksTotal: null, // no fixed total: pair/tractor plays end the round in fewer tricks
         trick: r.trickPlays.length ? {
           leadType: r.trickLead.type, leadCount: r.trickLead.count,
@@ -211,7 +213,7 @@ function currentActor(room) {
   if (!r) return -1;
   if (room.phase === 'bidding') return r.bidTurn;
   if (room.phase === 'burying') return r.dealerSeat;
-  if (room.phase === 'playing') return r.turn;
+  if (room.phase === 'playing') return r.trickComplete ? -1 : r.turn;
   return -1;
 }
 function scheduleTimer(room) {
@@ -265,7 +267,7 @@ function startRound(room) {
     level, trumpSuit: null, dealerSeat: predeterminedDealer,
     bids: [], bidTurn: firstBidder,
     bidPassed: new Set(), currentBid: null,
-    turn: -1, trickPlays: [], trickLead: null,
+    turn: -1, trickPlays: [], trickLead: null, trickComplete: false,
     defenderTrickPoints: 0, dealerTrickPoints: 0, tricksPlayed: 0,
     lastTrickWinner: -1, lastWinCards: [],
     forcedLead: null, // set after a failed throw: { seat, cardIds, unitName }
@@ -480,6 +482,7 @@ function doBury(room, seat, cardIds, auto) {
   r.turn = r.dealerSeat;
   r.trickPlays = [];
   r.trickLead = null;
+  r.trickComplete = false;
   room.phase = 'playing';
   log(room, `${nameOf(room, seat)} buried 6 and leads${auto ? ' (auto)' : ''}.`);
   sendState(room);
@@ -508,6 +511,7 @@ const FOLLOW_REASONS = {
 function doPlay(room, seat, cardIds, auto) {
   const r = room.round;
   if (!r || room.phase !== 'playing') return { ok: false, error: 'Not playing now.' };
+  if (r.trickComplete) return { ok: false, error: 'This trick is finished — clear the table first.' };
   if (seat !== r.turn) return { ok: false, error: 'Not your turn.' };
   if (!Array.isArray(cardIds) || cardIds.length === 0) return { ok: false, error: 'Select cards to play.' };
   if (new Set(cardIds).size !== cardIds.length) return { ok: false, error: 'Duplicate cards.' };
@@ -615,8 +619,28 @@ function resolveTrick(room) {
   // game on an empty hand (found in live play 2026-10-16: stuck at 18/26).
   if (r.tricksPlayed >= 26 || r.hands.every((h) => h.length === 0)) { endRound(room); return; }
   r.turn = winnerSeat;
+  r.trickComplete = true;
+}
+
+// Clear a completed trick from the table (owner's request, 2026-11-30):
+// a finished trick stays visible until any seated player presses
+// "Clear the table" — no auto-clear, no timer. The trick winner (whose
+// turn it already is) leads the next trick once the table is cleared.
+function clearTrick(room, seat) {
+  const r = room.round;
+  if (!r || room.phase !== 'playing' || !r.trickComplete) {
+    return { ok: false, error: 'No completed trick to clear.' };
+  }
+  if (!(seat >= 0 && seat < room.tableSize && room.seats[seat] && room.seats[seat].name)) {
+    return { ok: false, error: 'Only a seated player can clear the table.' };
+  }
   r.trickPlays = [];
   r.trickLead = null;
+  r.trickComplete = false;
+  log(room, `${nameOf(room, seat)} cleared the table — ${nameOf(room, r.turn)} leads.`);
+  sendState(room);
+  scheduleTimer(room);
+  return { ok: true };
 }
 
 // --- timeout auto-play ------------------------------------------------------------
@@ -916,6 +940,13 @@ io.on('connection', (socket) => {
     if (!r.ok && !r.quiet) socket.emit('errorMsg', r.error);
   });
 
+  socket.on('clearTrick', () => {
+    const room = getRoom();
+    if (!room) return;
+    const r = clearTrick(room, mySeat());
+    if (!r.ok) socket.emit('errorMsg', r.error);
+  });
+
   socket.on('chat', ({ text }) => {
     const room = getRoom();
     if (!room) return;
@@ -975,4 +1006,4 @@ if (require.main === module) {
 
 // Exported for the server-flow tests (test/server.test.js); running
 // `node server.js` (npm start) is unaffected.
-module.exports = { server, io, rooms, newRoom, doPlay, doBid, passBid, doBury, dealTick, startRound, computeNextDealerSeat, DEAL_SPEEDS };
+module.exports = { server, io, rooms, newRoom, doPlay, doBid, passBid, doBury, dealTick, startRound, computeNextDealerSeat, DEAL_SPEEDS, clearTrick };
