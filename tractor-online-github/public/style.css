@@ -137,6 +137,8 @@ button:disabled { opacity: .45; cursor: default; }
 .trick-play .who { font-size: 14px; opacity: .9; margin-bottom: 8px; }
 .trick-play .who.turn { color: #ffd34d; font-weight: bold; }
 .mini-cards { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.trick-play.winner .who { color: #ffd34d; font-weight: bold; }
+.trick-play.winner .mini-cards { outline: 2px solid #ffd34d; border-radius: 6px; }
 
 /* cards */
 .hand { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }

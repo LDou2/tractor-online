@@ -50,6 +50,8 @@ const I18N = {
     buryInfoHtml: 'You picked up the 6 bottom cards. Select <b>exactly 6</b> cards to bury.',
     yourHand: 'Your hand ',
     playSelected: 'Play selected',
+    clearTable: 'Clear the table',
+    trickTaken: '{name} took the trick — the cards stay on the table until someone clears them.',
     chatPh: 'Chat…',
     send: 'Send',
     enterName: 'Enter your name first.',
@@ -142,6 +144,8 @@ const I18N = {
     buryInfoHtml: '你拿起了 6 张底牌。请选择<b>正好 6</b> 张牌扣下。',
     yourHand: '你的手牌 ',
     playSelected: '出牌',
+    clearTable: '清理桌面',
+    trickTaken: '{name} 赢下这一墩——牌留在桌上，清理后继续。',
     chatPh: '聊天…',
     send: '发送',
     enterName: '请先输入你的名字。',
@@ -347,6 +351,7 @@ function actorSeat() {
   if (!state) return -1;
   if (state.phase === 'bidding' && state.bid) return state.bid.turn;
   if (state.phase === 'burying' && state.game) return state.game.dealerSeat;
+  if (state.phase === 'playing' && state.game && state.game.trickComplete) return -1;
   if (state.phase === 'playing' && state.game) return state.game.turn;
   return -1;
 }
@@ -420,7 +425,9 @@ function renderBanner() {
   } else if (state.phase === 'burying') {
     b.textContent = g.dealerSeat === mySeat ? t('youAreDealerBury') : t('buryingBanner', { name: seatName(g.dealerSeat) });
   } else if (state.phase === 'playing') {
-    b.textContent = g.turn === mySeat ? t('yourTurnPlay') : t('playTurn', { name: seatName(g.turn) });
+    b.textContent = g.trickComplete
+      ? t('trickTaken', { name: seatName(g.trickWinner) })
+      : (g.turn === mySeat ? t('yourTurnPlay') : t('playTurn', { name: seatName(g.turn) }));
   } else if (state.phase === 'roundOver') {
     b.textContent = t('roundOverBanner', { team: teamLabel(state.lastResult.winnerName) });
   } else if (state.phase === 'matchOver') {
@@ -512,6 +519,10 @@ $('btn-bury').onclick = () => {
 function renderTable() {
   const tbl = $('table');
   const g = state.game;
+  const clearBtn = $('btn-clear-trick');
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !(state.phase === 'playing' && g && g.trickComplete));
+  }
   tbl.innerHTML = '';
   if (!g || !g.trick) {
     tbl.innerHTML = `<span class="hint">${t('noCardsYet')}</span>`;
@@ -524,12 +535,13 @@ function renderTable() {
   for (const s of order) {
     const play = g.trick.plays.find((p) => p.seat === s);
     const d = document.createElement('div');
-    d.className = 'trick-play';
+    d.className = 'trick-play' + (g.trickComplete && s === g.trickWinner ? ' winner' : '');
     d.innerHTML = `<div class="who${g.turn === s ? ' turn' : ''}">${esc(seatName(s))}</div>` +
       `<div class="mini-cards">${play ? play.cards.map(miniHTML).join('') : '<span class="hint">…</span>'}</div>`;
     tbl.appendChild(d);
   }
 }
+$('btn-clear-trick').onclick = () => socket.emit('clearTrick');
 
 function renderHand() {
   const hz = $('hand-zone');
@@ -541,7 +553,7 @@ function renderHand() {
   const el = $('hand');
   el.innerHTML = '';
   const canAct =
-    (state.phase === 'playing' && state.game.turn === mySeat) ||
+    (state.phase === 'playing' && state.game.turn === mySeat && !state.game.trickComplete) ||
     (state.phase === 'burying' && state.game.dealerSeat === mySeat);
   for (const c of hand) {
     const w = document.createElement('div');
@@ -556,7 +568,7 @@ function renderHand() {
     el.appendChild(card);
   }
   const pb = $('btn-play');
-  const showPlay = state.phase === 'playing' && state.game.turn === mySeat;
+  const showPlay = state.phase === 'playing' && state.game.turn === mySeat && !state.game.trickComplete;
   pb.classList.toggle('hidden', !showPlay);
   $('play-hint').textContent = showPlay
     ? t('playHintText')
