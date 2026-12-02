@@ -6,11 +6,6 @@
 <title>Tractor Online (升级拖拉机)</title>
 <link rel="stylesheet" href="style.css">
 </head>
-
-<script src="song/playlist.js"></script>
-<script src="radio.js"></script>
-<retro-radio floating corner="bottom-right" scale="0.7"></retro-radio>
-
 <body>
 <div id="app">
 
@@ -20,6 +15,7 @@
     <div class="lang-toggle">
       <button id="lang-zh" type="button">中文</button><button id="lang-en" type="button" class="on">EN</button>
     </div>
+    <button id="btn-radio-toggle" type="button">📻 Radio: On</button>
   </div>
 
   <!-- Landing -->
@@ -152,5 +148,8 @@
 <div id="toast" class="toast hidden"></div>
 <script src="/socket.io/socket.io.js"></script>
 <script src="app.js"></script>
+<script src="song/playlist.js"></script>
+<script src="radio.js"></script>
+<retro-radio floating corner="bottom-right" scale="0.7"></retro-radio>
 </body>
 </html>

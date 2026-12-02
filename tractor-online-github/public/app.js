@@ -51,6 +51,8 @@ const I18N = {
     yourHand: 'Your hand ',
     playSelected: 'Play selected',
     clearTable: 'Clear the table',
+    radioOn: '📻 Radio: On',
+    radioOff: '📻 Radio: Off',
     trickTaken: '{name} took the trick — the cards stay on the table until someone clears them.',
     chatPh: 'Chat…',
     send: 'Send',
@@ -145,6 +147,8 @@ const I18N = {
     yourHand: '你的手牌 ',
     playSelected: '出牌',
     clearTable: '清理桌面',
+    radioOn: '📻 电台：开',
+    radioOff: '📻 电台：关',
     trickTaken: '{name} 赢下这一墩——牌留在桌上，清理后继续。',
     chatPh: '聊天…',
     send: '发送',
@@ -246,10 +250,40 @@ function setLang(l, save) {
   $('lang-en').classList.toggle('on', lang === 'en');
   $('lang-zh').classList.toggle('on', lang === 'zh');
   applyStaticI18n();
+  applyRadioVisible(radioVisible);
   if (state) render();
 }
 $('lang-en').onclick = () => setLang('en', true);
 $('lang-zh').onclick = () => setLang('zh', true);
+
+// Radio display toggle (top bar): shows/hides the floating <retro-radio>
+// element loaded by the embed scripts at the end of <body>. Display only —
+// it never starts or stops the radio's audio. Remembered per device.
+// NOTE: app.js runs BEFORE the <retro-radio> tag is parsed, so the element
+// is looked up fresh on every apply and the apply is re-run once the page
+// has been parsed (DOMContentLoaded) and fully loaded (load).
+let radioVisible = true;
+try { if (localStorage.getItem('tractor-radio-visible') === '0') radioVisible = false; } catch (e) { /* private mode */ }
+
+function applyRadioVisible(v) {
+  radioVisible = !!v;
+  const btn = $('btn-radio-toggle');
+  if (btn) btn.textContent = t(radioVisible ? 'radioOn' : 'radioOff');
+  const el = document.querySelector('retro-radio');
+  if (el) el.style.display = radioVisible ? '' : 'none';
+}
+
+const radioToggleBtn = $('btn-radio-toggle');
+if (radioToggleBtn) {
+  radioToggleBtn.onclick = () => {
+    applyRadioVisible(!radioVisible);
+    try { localStorage.setItem('tractor-radio-visible', radioVisible ? '1' : '0'); } catch (e) { /* ignore */ }
+  };
+}
+applyRadioVisible(radioVisible);
+document.addEventListener('DOMContentLoaded', () => applyRadioVisible(radioVisible));
+window.addEventListener('load', () => applyRadioVisible(radioVisible));
+
 setLang(lang, false);
 
 const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
