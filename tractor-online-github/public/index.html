@@ -150,6 +150,7 @@
 <script src="app.js"></script>
 <script src="https://radio-panda.netlify.app/song/playlist.js"></script>
 <script>/* His playlist lists songs as 'song/…' paths on radio-panda.netlify.app — make them absolute so they play from this page too. */(function(){try{(window.RETRO_RADIO_PLAYLIST||[]).forEach(function(t){if(t&&t.src&&!/^(https?:)?\/\//.test(t.src)&&t.src.charAt(0)!=='/')t.src='https://radio-panda.netlify.app/'+t.src;});}catch(e){}})();</script>
+<script>/* Songs load cross-origin in this embed, and the radio's Web Audio routing would silence them (no CORS on the song files). Disable that routing so the radio uses its own built-in direct-playback fallback — songs play straight to the speakers. Game-side only; the radio files are untouched. */(function(){try{var f=function(P){if(P&&!P.__radioDirectPatched){P.__radioDirectPatched=true;P.createMediaElementSource=function(){throw new Error('radio: direct playback');};}};f(window.AudioContext&&window.AudioContext.prototype);f(window.webkitAudioContext&&window.webkitAudioContext.prototype);}catch(e){}})();</script>
 <script src="https://radio-panda.netlify.app/radio.js"></script>
 <retro-radio floating corner="bottom-right" scale="0.7"></retro-radio>
 </body>
